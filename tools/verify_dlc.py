@@ -17,7 +17,7 @@ from inspect_dlc import start_members
 from nislzs import decompress
 
 GROUPS = {0: range(0, 5), 5: range(5, 9), 9: range(9, 13), 13: range(13, 17), 17: range(17, 18)}
-UNTOUCHED_START = {'effect0.psp3d', 'waku.txp', 'anm0000.dat', 'FontB0001.txp',
+UNTOUCHED_START = {'effect0.psp3d', 'waku.txp',
                    'WISH2.dat', 'comb.dat', 'face.dat'}
 
 
@@ -43,6 +43,10 @@ def main():
     for representative, aliases in GROUPS.items():
         original_outer, original = load_start(src / f'DL_JP_{representative:02d}.EDAT')
         built_outer, built = load_start(out / f'DL_JP_{representative:02d}.EDAT')
+        from ending_narration import patch as patch_ending_narration
+        expected_anm, ending_report = patch_ending_narration(original['anm0000.dat'])
+        assert built['anm0000.dat'] == expected_anm, 'DLC 엔딩 나레이션 불일치'
+        assert len(ending_report) == 27 and sum(x['frames'] for x in ending_report) == 402
         assert [(e['name'], e['tag']) for e in original_outer] == [
             (e['name'], e['tag']) for e in built_outer]
         for name in ('sound_02_jp.dat', 'cutinPack.dat'):
@@ -52,6 +56,17 @@ def main():
         assert set(original) == set(built)
         for name in UNTOUCHED_START:
             assert original[name] == built[name], f'{representative:02d} {name} 변경'
+        from patch_skip_atlas import patch as check_skip_atlas
+        expected_atlas = check_skip_atlas(original['FontB0001.txp'])
+        assert built['FontB0001.txp'] == expected_atlas, f'{representative:02d} 스킵 이미지 누락/손상'
+        check_skip_atlas(built['FontB0001.txp'], verify_only=True)
+        expected_script = (ROOT / 'build_jp/script00.dat').read_bytes()
+        actual_script = built['script00.dat']
+        # START 멤버는 16바이트 정렬로 끝에 최대 15개의 NUL을 덧붙인다.
+        assert actual_script[:len(expected_script)] == expected_script and \
+            0 <= len(actual_script) - len(expected_script) < 16 and \
+            not any(actual_script[len(expected_script):]), \
+            f'{representative:02d} 공용 문자열이 본편과 다름'
         for name in ('sys2.txp',) + tuple(recdat.SPEC):
             assert len(original[name]) == len(built[name]), f'{representative:02d} {name} 크기 변경'
 
@@ -79,7 +94,7 @@ def main():
             alias_data = (out / f'DL_JP_{alias:02d}.EDAT').read_bytes()
             assert alias_data == rep_data, f'그룹 별칭 불일치 {representative:02d}/{alias:02d}'
         manifest['groups'][f'{representative:02d}'] = [f'{n:02d}' for n in aliases]
-        print(f'GROUP {representative:02d}: 구조/비텍스트/원문잔존/별칭 OK')
+        print(f'GROUP {representative:02d}: 구조/비텍스트/원문잔존/별칭/스킵 이미지/공용 문자열 OK')
 
     for path in [out / 'PARAM.PBP'] + sorted(out.glob('DL_JP_*.EDAT')):
         original = src / path.name

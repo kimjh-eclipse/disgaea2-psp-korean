@@ -39,7 +39,7 @@ GROUPS = {
     17: range(17, 18),
 }
 
-FONT_FILES = ('fontB.ftd', 'FontB0000.txp', 'talk00.dat', 'fontB.fnt')
+FONT_FILES = ('fontB.ftd', 'FontB0000.txp', 'FontB0001.txp', 'talk00.dat', 'fontB.fnt')
 FW_MAP = {
     ' ': '　', '.': '．', ',': '，', '!': '！', '?': '？', '~': '～',
     ':': '：', ';': '；', '(': '（', ')': '）', '-': '－', '/': '／',
@@ -143,10 +143,16 @@ def build_group(number, ip_map, char_map, rec_map, output):
         overrides[name], hits = patch_record(name, members[name], rec_map)
         rec_hits += hits
 
-    # 본편과 DLC가 같은 코드표를 써야 하므로 폰트 4종은 항상 최신 빌드본으로 통일한다.
+    # DLC가 공용 폰트를 재로드하므로 스킵 버튼 아틀라스까지 본편과 동기화한다.
     for name in FONT_FILES:
         overrides[name] = (ROOT / 'build_jp' / name).read_bytes()
+    from patch_skip_atlas import patch as check_skip_atlas
+    check_skip_atlas(overrides['FontB0001.txp'], verify_only=True)
     overrides['script00.dat'] = (ROOT / 'build_jp' / 'script00.dat').read_bytes()
+    from ending_narration import patch as patch_ending_narration
+    overrides['anm0000.dat'], ending_report = patch_ending_narration(members['anm0000.dat'])
+    print(f'  엔딩 나레이션: {len(ending_report)}문장 / '
+          f'{sum(x["frames"] for x in ending_report)}개 프레임')
 
     group_dir = output / f'group_{number:02d}'
     group_dir.mkdir(parents=True, exist_ok=True)

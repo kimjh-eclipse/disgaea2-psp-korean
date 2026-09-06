@@ -32,6 +32,17 @@ def fixed_cell_text(text):
     return ''.join(out)
 
 
+def fixed_music_title(text):
+    """암흑의회 추가 의제명에서 깨지는 ASCII 문장부호만 전각화한다.
+
+    ASCII 공백과 영숫자는 유지하고, 뒤따르는 한글을 깨뜨리는 괄호와
+    감탄·물음표만 전각 기호로 바꾼다.
+    """
+    return text.translate(str.maketrans({
+        '(': '（', ')': '）', '!': '！', '?': '？',
+    }))
+
+
 def patch_eboot_aptitude_names(blob):
     """캐릭터 생성 화면이 직접 참조하는 EBOOT 내 소질명 6단계를 번역한다.
 
@@ -68,6 +79,57 @@ def patch_eboot_aptitude_names(blob):
         out[at:at + 22] = new_raw + bytes(22 - len(new_raw))
         starts.append(at)
     return bytes(out), names, starts
+
+
+def patch_eboot_savedata_metadata(blob):
+    """PSP 저장 화면에 넘기는 UTF-8 제목·상세 문자열을 번역한다.
+
+    게임 내부 글꼴 문자열과 달리 이 영역은 저장 데이터용 UTF-8이다.
+    포인터 테이블을 움직이지 않도록 각 원문 필드 길이 안에서 NUL 패딩한다.
+    """
+    entries = (
+        ('魔界戦記ディスガイア２ PORTABLE', '마계전기 디스가이아 2 PORTABLE'),
+        ('第一話   『魔王の一人娘』', '제1화 『마왕의 외동딸』'),
+        ('第二話   『うそつきロザリンド』', '제2화 『거짓말쟁이 로자린드』'),
+        ('第三話   『魔神降臨』', '제3화 『마신 강림』'),
+        ('第四話   『アクターレの秘策』', '제4화 『아쿠타레의 비책』'),
+        ('第五話   『不器用な約束』', '제5화 『어설픈 약속』'),
+        ('第六話   『コロシアム』', '제6화 『콜로세움』'),
+        ('第七話   『ためらいの武闘会』', '제7화 『망설임의 무투회』'),
+        ('第八話   『魔王ゼノン登場!!』', '제8화 『마왕 제논 등장』'),
+        ('第九話   『魔王召喚』', '제9화 『마왕 소환』'),
+        ('第十話   『忍者ふたり』', '제10화 『닌자 두 사람』'),
+        ('第十一話 『覚醒』', '제11화 『각성』'),
+        ('第十二話 『ゼノン城攻略』', '제12화 『제논 성 공략』'),
+        ('最終話   『真実』', '최종화 『진실』'),
+        ('チャプター１ 『邪悪戦隊アクレンジャー』', '챕터 1 『사악전대 아쿠렌저』'),
+        ('チャプター２ 『魔界ウォーズ』', '챕터 2 『마계 워즈』'),
+        ('チャプター３ 『ディナーショー』', '챕터 3 『디너 쇼』'),
+        ('チャプター４ 『ダークヒーロー！』', '챕터 4 『다크 히어로!』'),
+        ('      主人公　　：%s\n'
+         '      レベル　　：%d    クリア回数：%d周\n'
+         '      プレイ時間：%02d:%02d:%02d\n',
+         '      주인공    ：%s\n'
+         '      레벨      ：%d    클리어 횟수：%d회\n'
+         '      플레이 시간：%02d:%02d:%02d\n'),
+    )
+    out = bytearray(blob)
+    offsets = []
+    for old, new in entries:
+        source = old.encode('utf-8')
+        target = new.encode('utf-8')
+        if len(target) > len(source):
+            raise SystemExit(f'EBOOT 저장 메타데이터 필드 초과: {old} -> {new}')
+        at = bytes(out).find(source)
+        if at < 0:
+            at = bytes(out).find(target)
+            if at < 0:
+                raise SystemExit(f'EBOOT 저장 메타데이터 원문 누락: {old}')
+        elif bytes(out).find(source, at + 1) >= 0:
+            raise SystemExit(f'EBOOT 저장 메타데이터 원문 중복: {old}')
+        out[at:at + len(source)] = target + bytes(len(source) - len(target))
+        offsets.append(at)
+    return bytes(out), entries, offsets
 
 # START_JP 를 249886 으로 민 최종 레이아웃 — 전량 전각화 SCRIPTPACK(3,484,323B)에 자리를 내준다.
 # build_talk.ISO_NEXT 와 같아야 한다. 패치된 EBOOT(talk 버퍼 0x36000) 전제.
@@ -178,7 +240,12 @@ def main(make_iso=False):
             if ko is None: miss.add(jp); continue
             # magic.dat 설명은 2바이트 고정 셀 렌더러를 사용한다.
             # 일반 ASCII를 그대로 넣으면 바이트 경계가 어긋나 이후 글리프가 깨진다.
-            stored_ko=fixed_cell_text(ko) if nm.lower()=='magic.dat' else ko
+            if nm.lower() == 'magic.dat':
+                stored_ko = fixed_cell_text(ko)
+            elif nm.lower() == 'music.dat' and off == 0x28:
+                stored_ko = fixed_music_title(ko)
+            else:
+                stored_ko = ko
             b=krtext.encode(stored_ko)
             # ★ 예산은 선언 폭이 아니라 **레코드별 실제 용량**이다.
             #   문자열 뒤가 바이너리인 필드가 있어서(HABIT/dungeon/mitem) 폭을
@@ -203,10 +270,23 @@ def main(make_iso=False):
     import build_dungeon as _bd
     _bd.main(False)
 
+    # 1-F) 대사 화면 우측 하단 스킵 표시는 문자열이 아니라 FontB0001 아틀라스다.
+    from patch_skip_atlas import patch as patch_skip_atlas
+    skip_atlas = patch_skip_atlas(open('jp/start/FontB0001.txp', 'rb').read())
+    open('build_jp/FontB0001.txp', 'wb').write(skip_atlas)
+    print('FontB0001.txp: スキップ 이미지 -> 스킵')
+
     # 2) START 재빌드
     ov={nm:open('build_jp/'+nm,'rb').read() for nm in
-        ('fontB.ftd','FontB0000.txp','talk00.dat','fontB.fnt','script00.dat',
+        ('fontB.ftd','FontB0000.txp','FontB0001.txp','talk00.dat','fontB.fnt','script00.dat',
          'InProgramTxtDB.dat','sys2.txp')+tuple(rec_names)}
+    from ending_narration import patch as patch_ending_narration
+    from inspect_dlc import start_members
+    original_anm = start_members(open('jp/START_JP.bin', 'rb').read())['anm0000.dat']
+    ov['anm0000.dat'], ending_report = patch_ending_narration(original_anm)
+    open('build_jp/anm0000.dat', 'wb').write(ov['anm0000.dat'])
+    print(f'엔딩 나레이션: {len(ending_report)}문장 / '
+          f'{sum(x["frames"] for x in ending_report)}개 타이핑 프레임')
     raw=rebuild_start('jp/START_JP.bin',ov)
     c=compress(raw,0xd5)
     assert decompress(c)==raw, 'LZS 검증 실패'
@@ -261,6 +341,7 @@ def main(make_iso=False):
         eb=open(ebp,'rb').read()
         assert eb[:4]==b'ELF', 'EBOOT_KR.BIN 이 ELF 가 아니다'
         eb, aptitude_names, aptitude_offsets = patch_eboot_aptitude_names(eb)
+        eb, savedata_metadata, savedata_offsets = patch_eboot_savedata_metadata(eb)
         from patch_class_description_effect import patch as patch_class_effect
         eb = patch_class_effect(eb)
         from patch_class_title_width import patch as patch_title_width
@@ -269,6 +350,8 @@ def main(make_iso=False):
         eb = patch_spaces(eb)
         print('EBOOT 소질명: ' + ', '.join(new for _old,new in aptitude_names))
         print('EBOOT 소질명 위치: ' + ', '.join(f'{x:#x}' for x in aptitude_offsets))
+        print(f'EBOOT 저장 메타데이터: {len(savedata_metadata)}건 / '
+              + ', '.join(f'{x:#x}' for x in savedata_offsets[:3]) + ' ...')
         from psp_prx_type1 import encrypt_prx, decrypt_prx
         orig_enc=open('jp/EBOOT_orig_enc.BIN','rb').read()
         limit=len(decrypt_prx(orig_enc))
@@ -283,6 +366,9 @@ def main(make_iso=False):
         print(f"ISO 갱신: EBOOT.BIN(재암호화 ~PSP, 덤프꼬리 {cut}B 절단) {r2['size']:,}B")
     from code_sync import write_stamp
     print(f'START 코드표 동기화: {write_stamp("START")[:16]}')
+    if make_iso:
+        from build_endings import build as build_ending_atlases
+        build_ending_atlases(make_iso=True)
     return raw
 
 if __name__=='__main__':

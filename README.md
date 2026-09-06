@@ -26,6 +26,11 @@ PSP판 『魔界戦記ディスガイア2 PORTABLE』(일본판, `ULJS00183`) �
 
 이미지 작업: 타이틀 로고, 대사창 이름표, 오프닝 나레이션, 지명 간판(12개).
 
+v20260906b 추가: 엔딩 이미지 6개 파일/7개 리소스/9개 시트(힘을 원하는가 대사,
+하나코의 편지 20줄, 종막, 방송 이름표·뉴스 자막), 공통 애니메이션 나레이션 본편 20문장/392개 표시 단계와
+DLC 각 세대 27문장/402개 표시 단계. 위 기존 분량 표와 별도이며,
+파일 반영·정적 검증 완료, 모든 엔딩 분기의 실제 재생 검증은 아직 남아 있습니다.
+
 ## 저장소에 없는 것
 
 게임 데이터는 저작물이므로 포함하지 않습니다. 빌드에는 일본판 원본 ISO가 필요합니다.
@@ -52,7 +57,7 @@ HANDOFF.md          포맷 규명·함정·실패 기록 전체 (기술 문서)
 ```bash
 python tools/bake_font.py            # 폰트 (한글 1,625자 + 전각 영숫자 복원)
 python tools/merge_tr.py             # script00 번역 병합·검증
-python tools/build_jp.py  --iso      # START 아카이브 + EBOOT 주입
+python tools/build_jp.py  --iso      # START + EBOOT + 엔딩 이미지/나레이션
 python tools/build_talk.py --iso     # SCRIPTPACK (대사 + 나레이션)
 python tools/build_char.py --iso     # 대사창 이름표
 python tools/build_nameplate.py --iso  # name.txp 아틀라스
@@ -60,6 +65,7 @@ python tools/build_title.py --iso    # 타이틀 로고 (nameplate 뒤에)
 python tools/build_names.py --iso    # 루트 NAME.DAT
 python tools/build_vmnames.py --iso  # 유닛 이름 풀 (실제 사용처)
 python tools/build_opening_text.py --iso  # 오프닝 나레이션 (ANMPACK/anm7101)
+python tools/build_endings.py --verify  # 엔딩 이미지 9개 시트 ISO 대조
 python tools/build_dlc.py             # DLC 18개 (코드표 동기화 검사 포함)
 python tools/verify_dlc.py            # DLC 구조·번역·비대상 데이터 검증
 python tools/verify_iso.py           # 정적 검증
@@ -105,14 +111,23 @@ mode-5 세이브를 복호화하고, 64개 의원 레코드가 전부 일치할 
   전진해 후행바이트가 ASCII로 한 번 더 그려진다.
 - **talk 공용 버퍼가 `0x318F8`(203,000B)** 이라 전량 전각화가 들어가지 않는다.
   EBOOT 9워드를 패치해 `0x36000`(221,184B)으로 확장한다.
+- 엔딩 이미지 자막은 PMF 영상이 아니라 ANMPACK의 CLUT4 시트다.
+  새 판독기 `tools/audit_ending_assets.py`는 리소스 시작 기준 오프셋과
+  `IHHBBBB` 시트 기술자를 사용한다. 마지막 바이트가 스위즐 여부이며,
+  타일 치수가 있다고 항상 스위즐된 것은 아니다. 기존 `anm.py`의 판독 방식과 혼용하지 않는다.
+  상세 기록은 [엔딩 핸드오프](HANDOFF_ENDINGS_20260906.md)를 참조한다.
 - 원본 폰트가 `? ~ : '` 등의 글리프를 비워둔 것은 누락이 아니라 **바이트코드에 섞인 ASCII를
   화면에서 숨기는 장치**다. 채우면 대사창에 쓰레기가 드러난다.
 
-## 알려진 미번역
+## 알려진 미번역·보류
 
-없습니다. 마지막까지 남아 있던 지명 간판(`ホルルト村` 등)은 v20260828에서
-한글화했습니다 — 텍스트가 아니라 `ANMPACK/anm7151.dat` 안의 CLUT4 이미지였습니다
-(`tools/build_signatlas.py`, 규격과 실패 기록은 `HANDOFF.md` §34).
+- 엔딩 자산을 조사하여 발견한 일본어 이미지 자막과 공통 나레이션은 v20260906b에서
+  본편 ISO와 DLC에 반영했습니다. 원래 영어인 스태프 크레딧/이름/축하 표기는 유지합니다.
+  각 분기를 끝까지 실제 재생하여 누락·배치·글리프를 확인하는 검증은 남아 있습니다.
+- 소지 한도 초과 안내(0x0E1/0x33F)의 조사 `을(를)` 표기는 아직 남아 있습니다.
+  직업 설명문의 노란 글자 겹침은 v20260905에서 외곽선 폭을 1px로 좁혀 해결했습니다(`HANDOFF.md` §48).
+- 마지막까지 남아 있던 지명 간판(`ホルルト村` 등)은 v20260828에서 한글화했습니다 —
+  `ANMPACK/anm7151.dat` 안의 CLUT4 이미지입니다(`HANDOFF.md` §34).
 
 ## 라이선스
 

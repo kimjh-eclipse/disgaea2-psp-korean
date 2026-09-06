@@ -108,6 +108,26 @@ def main():
         for s in eboot_missing:
             print(f'  !! EBOOT 한글 소질명 누락: {s}')
 
+    save_meta_jp = (
+        '魔界戦記ディスガイア２ PORTABLE', '第一話   『魔王の一人娘』',
+        '第二話   『うそつきロザリンド』', 'チャプター１ 『邪悪戦隊アクレンジャー』',
+        '      主人公　　：%s\n', '      プレイ時間：%02d:%02d:%02d\n',
+    )
+    save_meta_ko = (
+        '마계전기 디스가이아 2 PORTABLE', '제1화 『마왕의 외동딸』',
+        '제2화 『거짓말쟁이 로자린드』', '챕터 1 『사악전대 아쿠렌저』',
+        '      주인공    ：%s\n', '      플레이 시간：%02d:%02d:%02d\n',
+    )
+    save_left = [s for s in save_meta_jp if s.encode('utf-8') in eboot_dec]
+    save_missing = [s for s in save_meta_ko if s.encode('utf-8') not in eboot_dec]
+    print(f'  저장 메타데이터: 일본어 잔존 {len(save_left)} / 한글 누락 {len(save_missing)}')
+    if save_left or save_missing:
+        ok = False
+        for s in save_left:
+            print(f'  !! 저장 메타데이터 일본어 잔존: {s!r}')
+        for s in save_missing:
+            print(f'  !! 저장 메타데이터 한글 누락: {s!r}')
+
     # --- START (폰트 + UI 문자열) ---
     lzs, lba, size = read_iso_file(f, 25, b'START_JP.LZS')
     raw = decompress(lzs)
@@ -139,8 +159,8 @@ def main():
         off, nm = oe[i]
         end = oe[oo[k + 1]][0] if k + 1 < on else len(orig)
         omem[nm] = orig[off:end]
-    mods = {'fontB.ftd', 'FontB0000.txp', 'talk00.dat', 'fontB.fnt',
-            'script00.dat', 'InProgramTxtDB.dat', 'sys2.txp'} | set(recdat.SPEC)
+    mods = {'fontB.ftd', 'FontB0000.txp', 'FontB0001.txp', 'talk00.dat', 'fontB.fnt',
+            'script00.dat', 'InProgramTxtDB.dat', 'sys2.txp', 'anm0000.dat'} | set(recdat.SPEC)
     for nm in omem:
         same = omem[nm] == mem.get(nm)
         if nm in mods and same and nm != 'InProgramTxtDB.dat':
@@ -148,6 +168,25 @@ def main():
         if nm not in mods and not same:
             print(f'  !! {nm}: 손상'); ok = False
     print('  START 무손상 검증: ' + ('OK' if ok else 'FAIL'))
+    from ending_narration import patch as verify_ending_narration
+    expected_anm, ending_report = verify_ending_narration(omem['anm0000.dat'])
+    if mem['anm0000.dat'] != expected_anm:
+        print('  !! 엔딩 나레이션/타이핑 프레임 불일치'); ok = False
+    else:
+        assert len(ending_report) == 20 and sum(x['frames'] for x in ending_report) == 392
+        print('  엔딩 나레이션 20문장 / 타이핑 프레임 392개 / 비문자 바이트 보존 OK')
+    from build_endings import build as verify_ending_atlases
+    try:
+        verify_ending_atlases(verify_only=True)
+    except Exception as exc:
+        print(f'  !! 엔딩 자막 이미지: {exc}'); ok = False
+    from patch_skip_atlas import patch as verify_skip_atlas
+    try:
+        verify_skip_atlas(mem['FontB0001.txp'], verify_only=True)
+        print('  우측 하단 스킵 이미지: 스킵 OK')
+    except Exception as exc:
+        print(f'  !! 우측 하단 스킵 이미지: {exc}')
+        ok = False
 
     # --- 코드표 의존 루트 이름 풀 ---
     # DLC 폰트 갱신 때 START/SCRIPTPACK만 다시 만들고 이 둘을 빠뜨려, 새 게임의
@@ -176,12 +215,13 @@ def main():
         'ＨＰ多すぎの罪', 'ダメージ与えすぎの罪',
         '病院部屋', 'プチオーク部屋', 'オーク界賊団',
         'ゴースト変化', '虹レンジャー変化',
+        '移動力を増やす',
     )
     vm_left = [s for s in vm_forbidden if s.encode('cp932') in vm_raw]
     vm_expected_ko = ('인정받고 있다', '낯가림도 있는 듯하다',
                       '꿈나래 의원', 'ＨＰ 과다죄', '과도한 데미지의 죄',
                       '병원 방', '프티오크 방', '오크 해적단 아지트',
-                      '고스트 변신', '니지레인저 변신')
+                      '고스트 변신', '니지레인저 변신', '이동력 늘리기')
     vm_missing = [s for s in vm_expected_ko if krtext.encode(s) not in vm_raw]
     print(f'  START_VM 회귀검사: 일본어 잔존 {len(vm_left)} / 한글 누락 {len(vm_missing)}')
     if vm_left or vm_missing:
@@ -217,6 +257,18 @@ def main():
         e = sc.index(b'\0', q)
         actual = dec(sc[q:e])
         print(f'  캐릭터 상세 제목 {sid:#05x}: {actual}')
+        if actual != expected:
+            print(f'    !! 예상값: {expected}')
+            ok = False
+    steal_prompts = {
+        0x038: '%s의 %s 훔치기',
+        0x039: '%s의 %s（%s） 훔치기',
+    }
+    for sid, expected in steal_prompts.items():
+        q = ptrs[sid]
+        e = sc.index(b'\0', q)
+        actual = dec(sc[q:e])
+        print(f'  훔치기 안내 {sid:#05x}: {actual}')
         if actual != expected:
             print(f'    !! 예상값: {expected}')
             ok = False
@@ -340,6 +392,44 @@ def main():
                 if actual != text:
                     ok = False
                     print(f'    !! 예상값: {text}')
+        if nm == 'music.dat':
+            # 암흑의회 추가 의제명 화면도 문자열을 2바이트 단위로 순회한다.
+            # ASCII 괄호/느낌표가 섞이면 그 뒤 발의자명이 사라져 보인다.
+            bad_title_punct = []
+            for index, off, _width, raw in it:
+                if off != 0x28:
+                    continue
+                pos = 0
+                singles = []
+                while pos < len(raw):
+                    if raw[pos] < 0x80:
+                        ch = chr(raw[pos])
+                        if ch in '()!?':
+                            singles.append(ch)
+                        pos += 1
+                    else:
+                        pos += 2
+                if singles:
+                    bad_title_punct.append((index, dec(raw), ''.join(singles)))
+            print(f'      암흑의회 의제명 ASCII 구두점 잔존 {len(bad_title_punct)}개')
+            if bad_title_punct:
+                ok = False
+                for index, title, singles in bad_title_punct[:8]:
+                    print(f'    !! 의제 {index}: {title} [{singles}]')
+            expected_titles = {
+                57: '재밌는 거 보여주지！（아라미스）',
+                58: '등롱 세계를 엿보지 않겠습니까（카가미）',
+                59: '경시청 편찬실 지원 요청（카고메）',
+                60: '경시청 편찬실 추가 지원 요청（카고메）',
+                61: '사악학원생 도살 모집！！（마오）',
+            }
+            record_titles = {i: dec(raw) for i, off, _w, raw in it if off == 0x28}
+            for index, expected_title in expected_titles.items():
+                actual_title = record_titles.get(index, '')
+                print(f'      암흑의회 추가 의제 {index}: {actual_title}')
+                if actual_title != expected_title:
+                    ok = False
+                    print(f'    !! 예상값: {expected_title}')
 
     # --- SCRIPTPACK (대사) ---
     sp, lba2, size2 = read_iso_file(f, 25, b'SCRIPTPACK.DAT')
