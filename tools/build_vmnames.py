@@ -77,6 +77,9 @@ def main(make_iso=False):
     print(f'START_VM 문자열 {hits}개 제자리 치환 '
           f'(NUL {nul_hits}, 고정폭 {fixed_hits}, 크기 불변 {len(raw):,}B)')
 
+    from patch_thief_names import patch as patch_thief_names
+    raw = bytearray(patch_thief_names(original, bytes(raw)))
+    print('THIEF 훔치기 이름: 78개 / 레코드 수치 보존')
     c = compress(bytes(raw), 0xd5)
     assert decompress(c) == bytes(raw), 'LZS 검증 실패'
     # 비중첩 제약 (게임 디코더 요구)

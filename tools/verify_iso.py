@@ -109,11 +109,13 @@ def main():
             print(f'  !! EBOOT 한글 소질명 누락: {s}')
 
     save_meta_jp = (
+        'アデル\0', 'アクターレ\0',
         '魔界戦記ディスガイア２ PORTABLE', '第一話   『魔王の一人娘』',
         '第二話   『うそつきロザリンド』', 'チャプター１ 『邪悪戦隊アクレンジャー』',
         '      主人公　　：%s\n', '      プレイ時間：%02d:%02d:%02d\n',
     )
     save_meta_ko = (
+        '아델\0', '아쿠타레\0',
         '마계전기 디스가이아 2 PORTABLE', '제1화 『마왕의 외동딸』',
         '제2화 『거짓말쟁이 로자린드』', '챕터 1 『사악전대 아쿠렌저』',
         '      주인공    ：%s\n', '      플레이 시간：%02d:%02d:%02d\n',
@@ -202,6 +204,9 @@ def main():
     vm_expected = open('build_jp/START_VM_JP.LZS', 'rb').read()
     vm_raw = decompress(vm_lzs)
     vm_same = vm_lzs == vm_expected and vm_raw == decompress(vm_expected)
+    from patch_thief_names import patch as patch_thief_names
+    assert patch_thief_names(open('jp/START_VM_JP.bin', 'rb').read(), vm_raw) == vm_raw
+    print('THIEF 훔치기 이름 78개 / 수치 보존 OK')
     print(f'START_VM_JP    lba {vm_lba} size {vm_size} / 이름 풀 빌드 일치 {vm_same}')
     if not vm_same:
         ok = False
@@ -404,14 +409,13 @@ def main():
                 while pos < len(raw):
                     if raw[pos] < 0x80:
                         ch = chr(raw[pos])
-                        if ch in '()!?':
-                            singles.append(ch)
+                        singles.append(ch)
                         pos += 1
                     else:
                         pos += 2
                 if singles:
                     bad_title_punct.append((index, dec(raw), ''.join(singles)))
-            print(f'      암흑의회 의제명 ASCII 구두점 잔존 {len(bad_title_punct)}개')
+            print(f'      암흑의회 의제명 1바이트 문자 잔존 {len(bad_title_punct)}개')
             if bad_title_punct:
                 ok = False
                 for index, title, singles in bad_title_punct[:8]:
@@ -425,6 +429,7 @@ def main():
             }
             record_titles = {i: dec(raw) for i, off, _w, raw in it if off == 0x28}
             for index, expected_title in expected_titles.items():
+                expected_title = expected_title.replace(' ', '　')
                 actual_title = record_titles.get(index, '')
                 print(f'      암흑의회 추가 의제 {index}: {actual_title}')
                 if actual_title != expected_title:

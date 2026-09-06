@@ -70,6 +70,18 @@ def main():
         for name in ('sys2.txp',) + tuple(recdat.SPEC):
             assert len(original[name]) == len(built[name]), f'{representative:02d} {name} 크기 변경'
 
+        # Regression: this DLC DB previously bypassed the base title fix.
+        base_titles = {i: raw for i, off, _w, raw in recdat.items(
+            'music.dat', (ROOT / 'build_jp/music.dat').read_bytes()) if off == 0x28}
+        checked = 0
+        for i, off, _w, raw in recdat.items('music.dat', built['music.dat']):
+            if off == 0x28:
+                assert len(raw) % 2 == 0 and all(x >= 0x80 for x in raw[::2]), (representative, i)
+                if i in base_titles:
+                    assert raw == base_titles[i], f'DLC/base title mismatch: {representative}/{i}'
+                checked += 1
+        print(f'  의제 제목 {checked}개: 2바이트 경계 및 본편 일치 OK')
+
         # DLC 신규 원문이 가변 대사 또는 고정 필드에 그대로 남았는지 검사한다.
         leftovers = []
         for _off, raw in talkfile.strings(built['InProgramTxtDB.dat']):

@@ -14,8 +14,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 
 FONT = Path(r'C:\Windows\Fonts\malgunbd.ttf')
-REGION = (206, 114, 255, 128)
-SOURCE_HASH = '6df47ec051d75aa5e87ebe20079ec11f150afd8abd2838756eb16041f64709f7'
+REGION = (76, 89, 128, 128)
+SOURCE_HASH = '9a7f2748496e01576e9a980fef423255b8879af0a32e6f6021cd74b0a5bd8a80'
 
 
 def _unpack_indices(raw: bytes) -> bytearray:
@@ -39,7 +39,9 @@ def patch(blob: bytes, verify_only: bool = False) -> bytes:
     if (width, height, colors, banks, swizzled) != (256, 128, 16, 16, 0):
         raise ValueError('FontB0001.txp 구조 불일치')
     palette = [tuple(blob[0x10 + i * 4:0x14 + i * 4]) for i in range(16)]
-    pixel_offset = 0x10 + 16 * 4
+    # 16 palette banks, not one: the old offset displaced writes by 1,920 pixels.
+    pixel_offset = 0x10 + colors * banks * 4
+    assert len(blob) == pixel_offset + width * height // 2
     indices = _unpack_indices(blob[pixel_offset:pixel_offset + width * height // 2])
     left, top, right, bottom = REGION
     source_region = bytes(indices[y * width + x]
@@ -48,7 +50,7 @@ def patch(blob: bytes, verify_only: bool = False) -> bytes:
     # 빌드 반복 적용도 허용하되, 알 수 없는 아틀라스는 수정하지 않는다.
     source_ok = hashlib.sha256(source_region).hexdigest() == SOURCE_HASH
     if not source_ok:
-        expected = _rendered_region(palette)
+        expected = _rendered_region(palette, indices)
         if source_region != expected:
             raise ValueError('FontB0001.txp 스킵 영역 기준 이미지 불일치')
     if verify_only:
@@ -56,7 +58,7 @@ def patch(blob: bytes, verify_only: bool = False) -> bytes:
             raise ValueError('FontB0001.txp에 일본어 스킵 이미지가 남아 있음')
         return blob
 
-    replacement = _rendered_region(palette)
+    replacement = _rendered_region(palette, indices)
     pos = 0
     for y in range(top, bottom):
         for x in range(left, right):
@@ -67,11 +69,18 @@ def patch(blob: bytes, verify_only: bool = False) -> bytes:
     return bytes(out)
 
 
-def _rendered_region(palette) -> bytes:
+def _rendered_region(palette, indices) -> bytes:
     left, top, right, bottom = REGION
     rw, rh = right - left, bottom - top
     scale = 4
     canvas = Image.new('RGBA', (rw * scale, rh * scale), (0, 0, 0, 0))
+    # The original skip sprite combines a triangle and Japanese text. Reuse the
+    # atlas's separate triangle icon; clearing only the text also clips its rim.
+    button = Image.new('RGBA', (36, 30))
+    button.putdata([palette[indices[y * 256 + x]]
+                    for y in range(30) for x in range(40, 76)])
+    button = button.resize((32 * scale, 24 * scale), Image.Resampling.LANCZOS)
+    canvas.alpha_composite(button, (10 * scale, 0))
     draw = ImageDraw.Draw(canvas)
     font = ImageFont.truetype(str(FONT), 12 * scale)
     text = '스킵'
@@ -79,7 +88,7 @@ def _rendered_region(palette) -> bytes:
     tw = box[2] - box[0]
     x = (rw * scale - tw) // 2 - box[0]
     # 12px 맑은 고딕의 실제 획은 y=4부터 시작한다. 외곽선 포함 14px에 맞춘다.
-    y = -box[1]
+    y = 24 * scale - box[1]
     draw.text((x, y), text, font=font, fill=palette[15],
               stroke_width=scale, stroke_fill=palette[9])
     canvas = canvas.resize((rw, rh), Image.Resampling.LANCZOS)

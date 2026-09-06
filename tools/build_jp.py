@@ -33,14 +33,8 @@ def fixed_cell_text(text):
 
 
 def fixed_music_title(text):
-    """암흑의회 추가 의제명에서 깨지는 ASCII 문장부호만 전각화한다.
-
-    ASCII 공백과 영숫자는 유지하고, 뒤따르는 한글을 깨뜨리는 괄호와
-    감탄·물음표만 전각 기호로 바꾼다.
-    """
-    return text.translate(str.maketrans({
-        '(': '（', ')': '）', '!': '！', '?': '？',
-    }))
+    """의제 제목은 공백·숫자까지 2바이트 셀로 저장한다."""
+    return fixed_cell_text(text)
 
 
 def patch_eboot_aptitude_names(blob):
@@ -106,6 +100,10 @@ def patch_eboot_savedata_metadata(blob):
         ('チャプター２ 『魔界ウォーズ』', '챕터 2 『마계 워즈』'),
         ('チャプター３ 『ディナーショー』', '챕터 3 『디너 쇼』'),
         ('チャプター４ 『ダークヒーロー！』', '챕터 4 『다크 히어로!』'),
+        # These standalone UTF-8 values feed the protagonist %s below.
+        # Include NUL so chapter-title substrings can never be selected.
+        ('アデル\0', '아델\0'),
+        ('アクターレ\0', '아쿠타레\0'),
         ('      主人公　　：%s\n'
          '      レベル　　：%d    クリア回数：%d周\n'
          '      プレイ時間：%02d:%02d:%02d\n',

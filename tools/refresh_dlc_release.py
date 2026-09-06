@@ -16,7 +16,7 @@ import tempfile
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-RELEASE = ROOT / 'release_v20260906/D2_Korean_v20260906'
+RELEASE = ROOT / 'release_v20260906c/D2_Korean_v20260906c'
 SOURCE = ROOT / 'dlc_jp'
 TARGET = ROOT / 'build_dlc/ULJS00183_KR'
 
@@ -32,7 +32,7 @@ def refresh_iso():
     expected = sha(canonical)
     subprocess.run([sys.executable, str(ROOT / 'iso_quickpatch/build_range_pack.py')], check=True)
     shutil.copy2(ROOT / 'iso_quickpatch/D2_ISO_ranges.bin', RELEASE / 'D2_ISO_ranges.bin')
-    delta = RELEASE / 'D2_JP_KR_v20260906.xdelta'
+    delta = RELEASE / 'D2_JP_KR_v20260906c.xdelta'
     pending = delta.with_suffix('.xdelta.new')
     subprocess.run([str(RELEASE / 'xdelta.exe'), '-f', '-e', '-s', str(original),
                     str(canonical), str(pending)], check=True)

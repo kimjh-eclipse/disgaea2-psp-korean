@@ -117,7 +117,10 @@ def patch_record(name, data, mapping):
             continue
         if jp not in mapping:
             continue
-        new = encoded(mapping[jp])
+        # DLC replaces the base game's record DB at runtime. Apply the same
+        # fixed-cell encoding here, including spaces and digits in titles.
+        widen = name == 'magic.dat' or (name == 'music.dat' and field == 0x28)
+        new = encoded(mapping[jp], widen=widen)
         cap = recdat.capacity(name, data, index, field)
         if len(new) > cap:
             raise ValueError(f'{name} 초과 {len(new)}>{cap}: {jp} -> {mapping[jp]}')
