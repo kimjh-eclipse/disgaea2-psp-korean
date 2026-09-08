@@ -11,6 +11,21 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Reports(unittest.TestCase):
+    def test_itemworld_fields(self):
+        from patch_itemworld import patch, verify, fields
+        original = (ROOT / 'jp/START_VM_JP.bin').read_bytes()
+        result = patch(original, original)
+        verify(original, result)
+        self.assertEqual(patch(original, result), result)
+        allowed = set()
+        for pos, jp, ko in fields():
+            allowed.update(range(pos, pos + len(jp.encode('cp932')) + 1))
+        self.assertTrue(all(i in allowed for i, (a, b) in enumerate(zip(original, result)) if a != b))
+        broken = bytearray(result)
+        broken[0x28FF88 + 100] ^= 1
+        with self.assertRaises(AssertionError):
+            verify(original, bytes(broken))
+
     def test_save_names_and_field_boundaries(self):
         original = (ROOT / 'jp/EBOOT_dec_orig.elf').read_bytes()
         result, entries, offsets = patch_eboot_savedata_metadata(original)

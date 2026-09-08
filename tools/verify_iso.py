@@ -207,6 +207,9 @@ def main():
     from patch_thief_names import patch as patch_thief_names
     assert patch_thief_names(open('jp/START_VM_JP.bin', 'rb').read(), vm_raw) == vm_raw
     print('THIEF 훔치기 이름 78개 / 수치 보존 OK')
+    from patch_itemworld import verify as verify_itemworld
+    verify_itemworld(open('jp/START_VM_JP.bin', 'rb').read(), vm_raw)
+    print('아이템계 성장치 의제 8개 / 계적단 18개 / 비문자 데이터 보존 OK')
     print(f'START_VM_JP    lba {vm_lba} size {vm_size} / 이름 풀 빌드 일치 {vm_same}')
     if not vm_same:
         ok = False

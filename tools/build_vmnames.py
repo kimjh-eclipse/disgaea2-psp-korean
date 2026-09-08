@@ -80,6 +80,10 @@ def main(make_iso=False):
     from patch_thief_names import patch as patch_thief_names
     raw = bytearray(patch_thief_names(original, bytes(raw)))
     print('THIEF 훔치기 이름: 78개 / 레코드 수치 보존')
+    from patch_itemworld import patch as patch_itemworld, verify as verify_itemworld
+    raw = bytearray(patch_itemworld(original, bytes(raw)))
+    verify_itemworld(original, bytes(raw))
+    print('아이템계: 성장치 의제 8개 / 계적단 이름 18개 / 비문자 데이터 보존')
     c = compress(bytes(raw), 0xd5)
     assert decompress(c) == bytes(raw), 'LZS 검증 실패'
     # 비중첩 제약 (게임 디코더 요구)
