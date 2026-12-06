@@ -105,9 +105,10 @@ def capacity(name, data, i, off):
 def put(name, data, edits):
     """edits: {(rec_index, field_offset): new_bytes}. 용량 초과는 예외.
 
-    ★ 문자열 + 종단 NUL 만 쓰고 **그 뒤는 원본 그대로 남긴다.**
-      예전에는 필드 폭 전체를 NUL 로 채워 뒤따르는 바이너리를 지웠다.
-      게임은 NUL 까지만 읽으므로 남은 잉여 바이트는 무해하다.
+    원문 문자열과 종단 NUL 범위의 잔여 글자를 지운다. 마조리 기술 목록처럼
+    2바이트 셀로 이름을 읽는 화면은 홀수 위치의 NUL을 놓치고 뒤의 원문을
+    계속 표시한다. 선언 필드 전체를 지우면 수치가 손상되므로 원문 종단과
+    번역 종단 중 더 먼 곳까지만 기록하고 그 뒤 바이너리는 그대로 보존한다.
     """
     hdr, rs, fields = spec(name)
     out = bytearray(data)
@@ -116,5 +117,9 @@ def put(name, data, edits):
         if len(new) > cap:
             raise ValueError(f'{name} rec{i} +{off:#x}: {len(new)}B > 가용 {cap}B')
         b = hdr + i * rs + off
-        out[b:b + len(new) + 1] = new + b'\0'
+        width = next(w for field, w in fields if field == off)
+        old_end = data.find(b'\0', b, b + width)
+        old_span = old_end - b + 1 if old_end >= 0 else width
+        span = max(old_span, min(len(new) + 1, width))
+        out[b:b + span] = new + bytes(span - len(new))
     return bytes(out)

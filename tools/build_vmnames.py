@@ -84,6 +84,10 @@ def main(make_iso=False):
     raw = bytearray(patch_itemworld(original, bytes(raw)))
     verify_itemworld(original, bytes(raw))
     print('아이템계: 성장치 의제 8개 / 계적단 이름 18개 / 비문자 데이터 보존')
+    from patch_dark_reports import patch_vm, verify_vm
+    raw = bytearray(patch_vm(original, bytes(raw)))
+    verify_vm(original, bytes(raw))
+    print('다크 태양: 예보 제목 59개 / 마체인지 턴 의제 / 효과 수치 보존')
     c = compress(bytes(raw), 0xd5)
     assert decompress(c) == bytes(raw), 'LZS 검증 실패'
     # 비중첩 제약 (게임 디코더 요구)

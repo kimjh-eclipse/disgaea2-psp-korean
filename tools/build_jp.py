@@ -236,9 +236,9 @@ def main(make_iso=False):
             if not any(ord(c)>0x7f for c in jp): continue
             ko=RT.get(jp)
             if ko is None: miss.add(jp); continue
-            # magic.dat 설명은 2바이트 고정 셀 렌더러를 사용한다.
+            # magic.dat와 HABIT.dat 설명은 2바이트 문자로 통일한다.
             # 일반 ASCII를 그대로 넣으면 바이트 경계가 어긋나 이후 글리프가 깨진다.
-            if nm.lower() == 'magic.dat':
+            if nm.lower() == 'magic.dat' or (nm == 'HABIT.dat' and off == 0x15):
                 stored_ko = fixed_cell_text(ko)
             elif nm.lower() == 'music.dat' and off == 0x28:
                 stored_ko = fixed_music_title(ko)
@@ -340,6 +340,9 @@ def main(make_iso=False):
         assert eb[:4]==b'ELF', 'EBOOT_KR.BIN 이 ELF 가 아니다'
         eb, aptitude_names, aptitude_offsets = patch_eboot_aptitude_names(eb)
         eb, savedata_metadata, savedata_offsets = patch_eboot_savedata_metadata(eb)
+        from patch_dark_reports import patch_ascend
+        eb = patch_ascend(eb)
+        print('EBOOT 다크 태양 명령: 天に昇る -> 승천하기')
         from patch_class_description_effect import patch as patch_class_effect
         eb = patch_class_effect(eb)
         from patch_class_title_width import patch as patch_title_width

@@ -86,6 +86,9 @@ def main():
     eboot_enc, eboot_lba, eboot_size = read_iso_file(f, 24, b'EBOOT.BIN')
     from psp_prx_type1 import decrypt_prx
     eboot_dec = decrypt_prx(eboot_enc)
+    from patch_dark_reports import patch_ascend as verify_ascend
+    verify_ascend(eboot_dec, verify_only=True)
+    print('다크 태양 승천 명령: EBOOT 직접 참조 문자열 번역 OK')
     from patch_class_description_effect import patch as verify_class_effect
     verify_class_effect(eboot_dec, verify_only=True)
     from patch_class_title_width import patch as verify_title_width
@@ -146,6 +149,9 @@ def main():
         end = ents[order[k + 1]][0] if k + 1 < n else len(raw)
         mem[nm] = raw[off:end]
     print(f'START_JP.LZS  lba {lba} size {size}  -> 멤버 {len(mem)}개')
+    from report_october import verify_start as verify_october
+    verify_october(mem)
+    print('10월 제보: 기술 잔상/상태 안내/아델 설명/병원 안내/아이템 설명 608개 OK')
 
     # 수정 대상만 바뀌고 나머지 무손상인지
     orig = open('jp/START_JP.bin', 'rb').read()
@@ -203,6 +209,14 @@ def main():
     vm_lzs, vm_lba, vm_size = read_iso_file(f, 25, b'START_VM_JP.LZS')
     vm_expected = open('build_jp/START_VM_JP.LZS', 'rb').read()
     vm_raw = decompress(vm_lzs)
+    from patch_dark_reports import verify_vm as verify_dark_reports
+    verify_dark_reports(open('jp/START_VM_JP.bin', 'rb').read(), vm_raw)
+    print('다크 태양 예보 59개 / 마체인지 턴 의제 / 효과 수치 보존 OK')
+    baal = krtext.encode('초마왕　바알　만나기！！')
+    baal_source = '超魔王バールに会いたい！！'.encode('cp932')
+    assert vm_raw[0x27a59a:0x27a59a + len(baal_source) + 1] == \
+        baal + bytes(len(baal_source) + 1 - len(baal)), 'Baal assembly title'
+    print('초마왕 바알 의제: 별도 VM 제목 번역 OK')
     vm_same = vm_lzs == vm_expected and vm_raw == decompress(vm_expected)
     from patch_thief_names import patch as patch_thief_names
     assert patch_thief_names(open('jp/START_VM_JP.bin', 'rb').read(), vm_raw) == vm_raw

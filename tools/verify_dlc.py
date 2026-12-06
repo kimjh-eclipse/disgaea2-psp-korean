@@ -43,6 +43,11 @@ def main():
     for representative, aliases in GROUPS.items():
         original_outer, original = load_start(src / f'DL_JP_{representative:02d}.EDAT')
         built_outer, built = load_start(out / f'DL_JP_{representative:02d}.EDAT')
+        from report_october import verify_start, verify_record_parameters
+        verify_start(built)
+        for name in recdat.SPEC:
+            verify_record_parameters(name, original[name], built[name])
+        print('  10월 제보: 기술 잔상/상태·병원 안내/아이템 설명 608개/전체 레코드 수치 보존 OK')
         from ending_narration import patch as patch_ending_narration
         expected_anm, ending_report = patch_ending_narration(original['anm0000.dat'])
         assert built['anm0000.dat'] == expected_anm, 'DLC 엔딩 나레이션 불일치'

@@ -1,6 +1,6 @@
 # 디스가이아 2P 한국어화
 
-> **📦 v20260909 내려받기: [D2_Korean_v20260909.zip](https://github.com/kimjh-eclipse/disgaea2-psp-korean/releases/download/v20260909/D2_Korean_v20260909.zip)**
+> **📦 v20261206 내려받기: [D2_Korean_v20261206.zip](https://github.com/kimjh-eclipse/disgaea2-psp-korean/releases/download/v20261206/D2_Korean_v20261206.zip)**
 > — ISO 빠른패처 + xdelta 패치 + 검증 해시 동봉. 원본 게임 데이터는 포함되지 않습니다.
 >
 > 최신판은 [Releases](https://github.com/kimjh-eclipse/disgaea2-psp-korean/releases/latest) 에서 받으세요.
@@ -10,12 +10,12 @@
 받으신 파일이 배포본과 같은지 확인하실 수 있습니다.
 
 ```
-D2_Korean_v20260909.zip   10,359,892 바이트
-SHA-256: E730E648788C522C79A6834F7028D3CE9F63EFFD6E3B01DA03CF6554D78B304D
+D2_Korean_v20261206.zip   10,347,844 바이트
+SHA-256: D1DF022ECAB17E1783222B6E8BD1A6E18FB406FE76FCE25D28968A2B892BB943
 ```
 
 ```powershell
-Get-FileHash .\D2_Korean_v20260909.zip -Algorithm SHA256
+Get-FileHash .\D2_Korean_v20261206.zip -Algorithm SHA256
 ```
 
 PSP판 『魔界戦記ディスガイア2 PORTABLE』(일본판 `ULJS00183`) 한국어화 프로젝트입니다.

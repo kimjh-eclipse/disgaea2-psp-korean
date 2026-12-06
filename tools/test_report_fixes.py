@@ -11,6 +11,61 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class Reports(unittest.TestCase):
+    def test_dark_forecast_fields_and_parameters(self):
+        from patch_dark_reports import fields, patch_vm, verify_vm, BASE
+        original = (ROOT / 'jp/START_VM_JP.bin').read_bytes()
+        result = patch_vm(original, original)
+        verify_vm(original, result)
+        self.assertEqual(patch_vm(original, result), result)
+        allowed = set()
+        for pos, _jp, _ko, width in fields():
+            allowed.update(range(pos, pos + width))
+        self.assertTrue(all(i in allowed for i, (a, b) in enumerate(zip(original, result)) if a != b))
+        broken = bytearray(result)
+        broken[BASE + 32] ^= 1
+        with self.assertRaises(AssertionError):
+            verify_vm(original, bytes(broken))
+
+    def test_ascend_direct_eboot_string(self):
+        from patch_dark_reports import patch_ascend, ASCEND_POS
+        original = (ROOT / 'jp/EBOOT_dec_orig.elf').read_bytes()
+        result = patch_ascend(original)
+        self.assertEqual(result[:ASCEND_POS], original[:ASCEND_POS])
+        self.assertEqual(result[ASCEND_POS + 9:], original[ASCEND_POS + 9:])
+        self.assertEqual(patch_ascend(result, verify_only=True), result)
+        with self.assertRaises(AssertionError):
+            patch_ascend(original, verify_only=True)
+
+    def test_short_skill_name_erases_old_text_only(self):
+        import krtext
+        import recdat
+        original = (ROOT / 'jp/start/char.dat').read_bytes()
+        pos = 16 + 174 * 112 + 2
+        source = 'マージョリー！'.encode('cp932')
+        self.assertEqual(original[pos:pos + len(source) + 1], source + b'\0')
+        # Reproduce the old odd-byte title: NUL at byte 7 left リー！ behind.
+        for title in ('마죠리!', '마조리！'):
+            target = krtext.encode(title)
+            result = recdat.put('char.dat', original, {(174, 2): target})
+            span = len(source) + 1
+            self.assertEqual(result[pos:pos + span], target + bytes(span - len(target)))
+            self.assertEqual(result[:pos], original[:pos])
+            self.assertEqual(result[pos + span:], original[pos + span:])
+            self.assertEqual(len(result), len(original))
+
+    def test_record_text_cleanup_preserves_binary_tail(self):
+        import recdat
+        original = bytearray(16 + 112)
+        struct.pack_into('<II', original, 0, 1, 1)
+        pos = 16 + 0x19
+        original[pos:pos + 9] = b'ABCDEFG\0\x91'
+        original = bytes(original)
+        result = recdat.put('char.dat', original, {(0, 0x19): b'XY'})
+        self.assertEqual(result[pos:pos + 8], b'XY' + bytes(6))
+        self.assertEqual(result[pos + 8:], original[pos + 8:])
+        with self.assertRaises(ValueError):
+            recdat.put('char.dat', original, {(0, 0x19): b'X' * 9})
+
     def test_itemworld_fields(self):
         from patch_itemworld import patch, verify, fields
         original = (ROOT / 'jp/START_VM_JP.bin').read_bytes()
