@@ -33,6 +33,11 @@ ZIP 10,347,844B / SHA-256 `D1DF022ECAB17E1783222B6E8BD1A6E18FB406FE76FCE25D28968
 카페 게시용 원고: CAFE_POST_v20261206.md 및 CAFE_POST_v20261206_붙여넣기용.txt.
 배포 대상은 기존 GitHub 저장소 kimjh-eclipse/disgaea2-psp-korean의 v20261206 릴리즈다.
 
+2026-12-06 공개 배포 완료: https://github.com/kimjh-eclipse/disgaea2-psp-korean/releases/tag/v20261206
+태그의 소스 커밋은 `6b4ca111067738f76e6c0e42c6c9672de7ac794c`.
+ZIP과 xdelta를 업로드한 뒤 공개 다운로드로 각각 다시 읽어 위 SHA-256과 일치함을 확인했다.
+GitHub latest도 v20261206으로 확인했다. 카페 글은 원고 작성까지 완료했으며 카페 게시 자체는 하지 않았다.
+
 ## 최신 변경: 무기점 설명/병원 제보 v20261026b
 
 사용자 첨부 이미지의 살생마루 설명 뒤 변하는 기호와 병원 안내의 `은(는)` 깨짐을 처리했다.
